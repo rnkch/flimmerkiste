@@ -199,6 +199,24 @@ var german = map[string]string{
 	"Change": "Ändern",
 	"Invalid values: bitrate 200–20000, duration 1–3600": "Ungültige Werte: Bitrate 200–20000, Dauer 1–3600",
 
+	// remote playlist
+	"Remote playlist":         "Fern-Playlist",
+	"Playlist address (JSON)": "Adresse der Playlist (JSON)",
+	"Its entries are downloaded and kept in its order; entries added here stay as they are. Empty switches it off.": "Ihre Einträge werden heruntergeladen und in ihrer Reihenfolge gehalten; hier hinzugefügte Einträge bleiben, wie sie sind. Leer schaltet sie ab.",
+	"Check every":                      "Prüfen alle",
+	"Fetch now":                        "Jetzt abrufen",
+	"Not fetched yet":                  "Noch nicht abgerufen",
+	"Last fetched %s: %d entries":      "Zuletzt abgerufen %s: %d Einträge",
+	"%d skipped (see the service log)": "%d übersprungen (siehe Dienst-Log)",
+	"Failed %s: %s":                    "Fehlgeschlagen %s: %s",
+	"Playlist fetched":                 "Playlist abgerufen",
+	"Kept in step with the remote playlist (Settings)":         "Wird mit der Fern-Playlist abgeglichen (Einstellungen)",
+	"Invalid value: check every 1–1440 minutes":                "Ungültiger Wert: alle 1–1440 Minuten prüfen",
+	"No remote playlist is set":                                "Keine Fern-Playlist eingestellt",
+	"The playlist address must start with http:// or https://": "Die Adresse der Playlist muss mit http:// oder https:// beginnen",
+	"Unsupported playlist version (expected 1)":                "Nicht unterstützte Playlist-Version (erwartet: 1)",
+	"Not a playlist: \"playlist\" is missing":                  "Keine Playlist: \"playlist\" fehlt",
+
 	// errors from the core
 	"The password needs at least 8 characters":   "Das Passwort braucht mindestens 8 Zeichen",
 	"The title must not be empty":                "Der Titel darf nicht leer sein",

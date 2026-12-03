@@ -215,9 +215,10 @@ func run(
 	done := make(chan struct{}, 4)
 	go func() { player.Run(ctx); done <- struct{}{} }()
 	go func() { k.RunWorker(ctx); done <- struct{}{} }()
+	go func() { k.RunRemotePlaylist(ctx); done <- struct{}{} }()
 	go k.EnsureFallbackWifi(ctx)
 	go k.YtDlpVersion(ctx) // takes ~5 s on a Pi 3B+; cached for the System page
-	n := 2
+	n := 3
 
 	if creds["BOT_TOKEN"] != "" || creds["GROUP_ID"] != "" {
 		group, err := strconv.ParseInt(creds["GROUP_ID"], 10, 64)

@@ -198,6 +198,14 @@ func errText(ctx context.Context, err error) string {
 		return i18n.T(ctx, "The Pi is connected through this network right now")
 	case errors.Is(err, core.ErrWifiNotSaved):
 		return i18n.T(ctx, "This network is not saved")
+	case errors.Is(err, core.ErrRemoteOff):
+		return i18n.T(ctx, "No remote playlist is set")
+	case errors.Is(err, core.ErrRemoteURL):
+		return i18n.T(ctx, "The playlist address must start with http:// or https://")
+	case errors.Is(err, core.ErrRemoteVersion):
+		return i18n.T(ctx, "Unsupported playlist version (expected 1)")
+	case errors.Is(err, core.ErrRemoteFormat):
+		return i18n.T(ctx, "Not a playlist: \"playlist\" is missing")
 	}
 	return err.Error()
 }
@@ -879,7 +887,31 @@ func (s *Server) settings(ctx context.Context) views.Settings {
 		BitrateK:      s.k.SettingInt(ctx, core.SettingVideoBitrateK),
 		ImageDuration: s.k.SettingInt(ctx, core.SettingImageDurationDflt),
 		HDMI:          s.k.Config().HDMI,
+		Remote:        s.remote(ctx),
 	}
+}
+
+func (s *Server) remote(ctx context.Context) views.Remote {
+	return views.Remote{
+		URL:      s.k.Setting(ctx, core.SettingRemoteURL),
+		Interval: s.k.SettingInt(ctx, core.SettingRemoteInterval),
+		Status:   s.k.RemoteStatus(),
+	}
+}
+
+func (s *Server) remoteShow(w http.ResponseWriter, r *http.Request) {
+	render(w, r, views.RemoteCard(s.remote(r.Context())))
+}
+
+// remoteFetch fetches the remote playlist now; downloads continue in the background.
+func (s *Server) remoteFetch(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if err := s.k.FetchRemote(ctx); err != nil {
+		toast(w, "danger", errText(ctx, err))
+	} else {
+		toast(w, "success", i18n.T(ctx, "Playlist fetched"), "jobsChanged")
+	}
+	render(w, r, views.RemoteCard(s.remote(ctx)))
 }
 
 func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
@@ -920,6 +952,22 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request) {
 		) {
 			return
 		}
+	case "remote":
+		mins, err := strconv.Atoi(r.FormValue("remote_interval"))
+		if err != nil || mins < 1 || mins > 1440 {
+			fail(w, r, userError(i18n.T(ctx, "Invalid value: check every 1–1440 minutes")))
+			return
+		}
+		if !set(map[string]string{core.SettingRemoteInterval: strconv.Itoa(mins)}) {
+			return
+		}
+		if err := s.k.SetRemoteURL(ctx, r.FormValue("remote_url")); err != nil {
+			fail(w, r, err)
+			return
+		}
+		toast(w, "success", i18n.T(ctx, "Settings saved"))
+		render(w, r, views.RemoteCard(s.remote(ctx)))
+		return
 	case "help":
 		// An empty help text means the built-in default.
 		help := strings.TrimSpace(r.FormValue("help_text"))

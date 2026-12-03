@@ -75,10 +75,13 @@ type Service struct {
 	jobMu      sync.Mutex
 	jobRunning int64              // id of the job the worker is processing
 	jobCancel  context.CancelFunc // stops it (CancelJob)
+
+	remote remoteState
 }
 
 func New(cfg Config, st *store.Store, player *mpv.Player) *Service {
 	s := &Service{cfg: cfg, st: st, player: player, Hub: NewHub(), wake: make(chan struct{}, 1)}
+	s.remote.wake = make(chan struct{}, 1)
 	player.OnConnect = func(ctx context.Context) {
 		s.plMu.Lock()
 		s.streaming = ""
@@ -201,8 +204,10 @@ const (
 	SettingVideoBitrateK     = "video_bitrate_k"
 	SettingImageDurationDflt = "image_duration_default"
 	SettingWebPasswordHash   = "web_password_hash"
-	SettingDisplayName       = "display_name" // header name in the web UI; "" = hostname
-	SettingDisplayHue        = "display_hue"  // its color (one of NameHues); "" = from the name
+	SettingDisplayName       = "display_name"                 // header name in the web UI; "" = hostname
+	SettingDisplayHue        = "display_hue"                  // its color (one of NameHues); "" = from the name
+	SettingRemoteURL         = "remote_playlist_url"          // JSON playlist to follow; "" = off
+	SettingRemoteInterval    = "remote_playlist_interval_min" // minutes between fetches
 )
 
 // defaultHelpText is shown until someone saves their own help text.
@@ -215,6 +220,7 @@ var settingDefaults = map[string]string{
 	SettingDebug:             "false",
 	SettingVideoBitrateK:     "2000",
 	SettingImageDurationDflt: "5",
+	SettingRemoteInterval:    "15",
 }
 
 func (s *Service) Setting(ctx context.Context, key string) string {

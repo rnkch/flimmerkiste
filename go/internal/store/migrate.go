@@ -8,7 +8,7 @@ import (
 
 // schemaVersion is the version of schema.sql. Databases created by an older
 // version are brought up to date by the migrations below.
-const schemaVersion = 6
+const schemaVersion = 7
 
 // migrations[v] upgrades a database from version v to v+1. Version 1 is the
 // first release (jobs without URL support).
@@ -112,6 +112,13 @@ ALTER TABLE jobs_new RENAME TO jobs;
 	// previous binary still runs on the migrated database (it ignores the column).
 	5: `
 ALTER TABLE media ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;
+`,
+	// 6: entries and jobs of the remote playlist (core/remote.go). Plain ADD COLUMNs, like 5.
+	6: `
+ALTER TABLE media ADD COLUMN remote_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE media ADD COLUMN remote_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN remote_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN direct INTEGER NOT NULL DEFAULT 0;
 `,
 }
 

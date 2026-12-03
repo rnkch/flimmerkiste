@@ -81,6 +81,16 @@ INSERT INTO jobs (source, orig_name, state, media_id) VALUES ('telegram', 'alt.m
 		t.Fatalf("entry still enabled: %+v", m)
 	}
 
+	// Remote playlist columns (migration 6): old rows belong to no remote playlist.
+	if m, _ := st.GetMedia(ctx, 1); m.RemoteID != "" || m.RemoteURL != "" {
+		t.Fatalf("an old entry has a remote id: %+v", m)
+	}
+	if j, err := st.InsertJob(ctx, db.InsertJobParams{
+		Source: "url", URL: "https://example.test/a.png", RemoteID: "a", Direct: 1,
+	}); err != nil || j.RemoteID != "a" || j.Direct != 1 {
+		t.Fatalf("remote job after migration: %+v %v", j, err)
+	}
+
 	// Opening again is a no-op.
 	st.Close()
 	if st, err = Open(ctx, path); err != nil {

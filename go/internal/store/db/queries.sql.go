@@ -80,7 +80,7 @@ func (q *Queries) DeleteSetting(ctx context.Context, key string) error {
 }
 
 const getJob = `-- name: GetJob :one
-SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, state, progress, error, media_id, created_at, updated_at FROM jobs WHERE id = ?
+SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, remote_id, direct, state, progress, error, media_id, created_at, updated_at FROM jobs WHERE id = ?
 `
 
 func (q *Queries) GetJob(ctx context.Context, id int64) (Job, error) {
@@ -102,6 +102,8 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (Job, error) {
 		&i.Phase,
 		&i.ReplacesMediaID,
 		&i.NoTranscode,
+		&i.RemoteID,
+		&i.Direct,
 		&i.State,
 		&i.Progress,
 		&i.Error,
@@ -113,7 +115,7 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (Job, error) {
 }
 
 const getMedia = `-- name: GetMedia :one
-SELECT id, filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, enabled, created_at FROM media WHERE id = ?
+SELECT id, filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, enabled, remote_id, remote_url, created_at FROM media WHERE id = ?
 `
 
 func (q *Queries) GetMedia(ctx context.Context, id int64) (Media, error) {
@@ -134,6 +136,8 @@ func (q *Queries) GetMedia(ctx context.Context, id int64) (Media, error) {
 		&i.URL,
 		&i.Format,
 		&i.Enabled,
+		&i.RemoteID,
+		&i.RemoteURL,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -165,9 +169,9 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 }
 
 const insertJob = `-- name: InsertJob :one
-INSERT INTO jobs (source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, url, format, replaces_media_id, no_transcode)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, state, progress, error, media_id, created_at, updated_at
+INSERT INTO jobs (source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, url, format, replaces_media_id, no_transcode, remote_id, direct)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, remote_id, direct, state, progress, error, media_id, created_at, updated_at
 `
 
 type InsertJobParams struct {
@@ -183,6 +187,8 @@ type InsertJobParams struct {
 	Format          string `json:"format"`
 	ReplacesMediaID int64  `json:"replaces_media_id"`
 	NoTranscode     int64  `json:"no_transcode"`
+	RemoteID        string `json:"remote_id"`
+	Direct          int64  `json:"direct"`
 }
 
 func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) (Job, error) {
@@ -199,6 +205,8 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) (Job, erro
 		arg.Format,
 		arg.ReplacesMediaID,
 		arg.NoTranscode,
+		arg.RemoteID,
+		arg.Direct,
 	)
 	var i Job
 	err := row.Scan(
@@ -217,6 +225,8 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) (Job, erro
 		&i.Phase,
 		&i.ReplacesMediaID,
 		&i.NoTranscode,
+		&i.RemoteID,
+		&i.Direct,
 		&i.State,
 		&i.Progress,
 		&i.Error,
@@ -228,9 +238,9 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) (Job, erro
 }
 
 const insertMedia = `-- name: InsertMedia :one
-INSERT INTO media (filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, enabled, created_at
+INSERT INTO media (filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, remote_id, remote_url)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, enabled, remote_id, remote_url, created_at
 `
 
 type InsertMediaParams struct {
@@ -246,6 +256,8 @@ type InsertMediaParams struct {
 	Source         string  `json:"source"`
 	URL            string  `json:"url"`
 	Format         string  `json:"format"`
+	RemoteID       string  `json:"remote_id"`
+	RemoteURL      string  `json:"remote_url"`
 }
 
 func (q *Queries) InsertMedia(ctx context.Context, arg InsertMediaParams) (Media, error) {
@@ -262,6 +274,8 @@ func (q *Queries) InsertMedia(ctx context.Context, arg InsertMediaParams) (Media
 		arg.Source,
 		arg.URL,
 		arg.Format,
+		arg.RemoteID,
+		arg.RemoteURL,
 	)
 	var i Media
 	err := row.Scan(
@@ -279,6 +293,8 @@ func (q *Queries) InsertMedia(ctx context.Context, arg InsertMediaParams) (Media
 		&i.URL,
 		&i.Format,
 		&i.Enabled,
+		&i.RemoteID,
+		&i.RemoteURL,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -298,8 +314,49 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 	return err
 }
 
+const latestFailedRemoteJob = `-- name: LatestFailedRemoteJob :one
+SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, remote_id, direct, state, progress, error, media_id, created_at, updated_at FROM jobs WHERE remote_id = ? AND url = ? AND state = 'failed' ORDER BY id DESC LIMIT 1
+`
+
+type LatestFailedRemoteJobParams struct {
+	RemoteID string `json:"remote_id"`
+	URL      string `json:"url"`
+}
+
+// The newest failed download of a remote item from this URL, to hold off retries for a while.
+func (q *Queries) LatestFailedRemoteJob(ctx context.Context, arg LatestFailedRemoteJobParams) (Job, error) {
+	row := q.db.QueryRowContext(ctx, latestFailedRemoteJob, arg.RemoteID, arg.URL)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.Source,
+		&i.SrcPath,
+		&i.OrigName,
+		&i.Title,
+		&i.WantPosition,
+		&i.ImageDurationS,
+		&i.TgFileID,
+		&i.TgChatID,
+		&i.TgProgressMsgID,
+		&i.URL,
+		&i.Format,
+		&i.Phase,
+		&i.ReplacesMediaID,
+		&i.NoTranscode,
+		&i.RemoteID,
+		&i.Direct,
+		&i.State,
+		&i.Progress,
+		&i.Error,
+		&i.MediaID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listActiveJobs = `-- name: ListActiveJobs :many
-SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, state, progress, error, media_id, created_at, updated_at FROM jobs WHERE state IN ('queued', 'running') ORDER BY id
+SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, remote_id, direct, state, progress, error, media_id, created_at, updated_at FROM jobs WHERE state IN ('queued', 'running') ORDER BY id
 `
 
 func (q *Queries) ListActiveJobs(ctx context.Context) ([]Job, error) {
@@ -327,6 +384,59 @@ func (q *Queries) ListActiveJobs(ctx context.Context) ([]Job, error) {
 			&i.Phase,
 			&i.ReplacesMediaID,
 			&i.NoTranscode,
+			&i.RemoteID,
+			&i.Direct,
+			&i.State,
+			&i.Progress,
+			&i.Error,
+			&i.MediaID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveRemoteJobs = `-- name: ListActiveRemoteJobs :many
+SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, remote_id, direct, state, progress, error, media_id, created_at, updated_at FROM jobs WHERE remote_id != '' AND state IN ('queued', 'running') ORDER BY id
+`
+
+func (q *Queries) ListActiveRemoteJobs(ctx context.Context) ([]Job, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveRemoteJobs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Job
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.SrcPath,
+			&i.OrigName,
+			&i.Title,
+			&i.WantPosition,
+			&i.ImageDurationS,
+			&i.TgFileID,
+			&i.TgChatID,
+			&i.TgProgressMsgID,
+			&i.URL,
+			&i.Format,
+			&i.Phase,
+			&i.ReplacesMediaID,
+			&i.NoTranscode,
+			&i.RemoteID,
+			&i.Direct,
 			&i.State,
 			&i.Progress,
 			&i.Error,
@@ -380,7 +490,7 @@ func (q *Queries) ListEvents(ctx context.Context, limit int64) ([]Event, error) 
 }
 
 const listMedia = `-- name: ListMedia :many
-SELECT id, filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, enabled, created_at FROM media ORDER BY position, id
+SELECT id, filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, enabled, remote_id, remote_url, created_at FROM media ORDER BY position, id
 `
 
 func (q *Queries) ListMedia(ctx context.Context) ([]Media, error) {
@@ -407,6 +517,8 @@ func (q *Queries) ListMedia(ctx context.Context) ([]Media, error) {
 			&i.URL,
 			&i.Format,
 			&i.Enabled,
+			&i.RemoteID,
+			&i.RemoteURL,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -423,7 +535,7 @@ func (q *Queries) ListMedia(ctx context.Context) ([]Media, error) {
 }
 
 const listRecentJobs = `-- name: ListRecentJobs :many
-SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, state, progress, error, media_id, created_at, updated_at FROM jobs ORDER BY id DESC LIMIT ?
+SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, remote_id, direct, state, progress, error, media_id, created_at, updated_at FROM jobs ORDER BY id DESC LIMIT ?
 `
 
 func (q *Queries) ListRecentJobs(ctx context.Context, limit int64) ([]Job, error) {
@@ -451,6 +563,8 @@ func (q *Queries) ListRecentJobs(ctx context.Context, limit int64) ([]Job, error
 			&i.Phase,
 			&i.ReplacesMediaID,
 			&i.NoTranscode,
+			&i.RemoteID,
+			&i.Direct,
 			&i.State,
 			&i.Progress,
 			&i.Error,
@@ -471,8 +585,53 @@ func (q *Queries) ListRecentJobs(ctx context.Context, limit int64) ([]Job, error
 	return items, nil
 }
 
+const listRemoteMedia = `-- name: ListRemoteMedia :many
+SELECT id, filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, enabled, remote_id, remote_url, created_at FROM media WHERE remote_id != '' ORDER BY position, id
+`
+
+func (q *Queries) ListRemoteMedia(ctx context.Context) ([]Media, error) {
+	rows, err := q.db.QueryContext(ctx, listRemoteMedia)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Media
+	for rows.Next() {
+		var i Media
+		if err := rows.Scan(
+			&i.ID,
+			&i.Filename,
+			&i.Title,
+			&i.Kind,
+			&i.Position,
+			&i.ImageDurationS,
+			&i.Width,
+			&i.Height,
+			&i.DurationS,
+			&i.SizeBytes,
+			&i.Source,
+			&i.URL,
+			&i.Format,
+			&i.Enabled,
+			&i.RemoteID,
+			&i.RemoteURL,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nextQueuedJob = `-- name: NextQueuedJob :one
-SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, state, progress, error, media_id, created_at, updated_at FROM jobs WHERE state = 'queued' ORDER BY id LIMIT 1
+SELECT id, source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, tg_progress_msg_id, url, format, phase, replaces_media_id, no_transcode, remote_id, direct, state, progress, error, media_id, created_at, updated_at FROM jobs WHERE state = 'queued' ORDER BY id LIMIT 1
 `
 
 func (q *Queries) NextQueuedJob(ctx context.Context) (Job, error) {
@@ -494,6 +653,8 @@ func (q *Queries) NextQueuedJob(ctx context.Context) (Job, error) {
 		&i.Phase,
 		&i.ReplacesMediaID,
 		&i.NoTranscode,
+		&i.RemoteID,
+		&i.Direct,
 		&i.State,
 		&i.Progress,
 		&i.Error,

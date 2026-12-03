@@ -11,3 +11,4 @@ sql:
         rename:
           medium: Media
           url: URL
+          remote_url: RemoteURL

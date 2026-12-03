@@ -156,6 +156,14 @@ templ MediaRow(m db.Media, current bool, edit string) {
 					{ m.Title }
 				</span>
 			}
+			if m.RemoteID != "" {
+				<span
+					class="wa-caption-xs"
+					title={ t(ctx, "Kept in step with the remote playlist (Settings)") }
+				>
+					<wa-icon name="link"></wa-icon> { t(ctx, "Remote playlist") }
+				</span>
+			}
 			if !core.Enabled(m) {
 				<span class="off-note wa-caption-xs"><wa-icon name="eye-slash"></wa-icon> { t(ctx, "Disabled: skipped in playback") }</span>
 			}

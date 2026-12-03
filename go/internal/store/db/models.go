@@ -31,6 +31,8 @@ type Job struct {
 	Phase           string        `json:"phase"`
 	ReplacesMediaID int64         `json:"replaces_media_id"`
 	NoTranscode     int64         `json:"no_transcode"`
+	RemoteID        string        `json:"remote_id"`
+	Direct          int64         `json:"direct"`
 	State           string        `json:"state"`
 	Progress        int64         `json:"progress"`
 	Error           string        `json:"error"`
@@ -54,6 +56,8 @@ type Media struct {
 	URL            string  `json:"url"`
 	Format         string  `json:"format"`
 	Enabled        int64   `json:"enabled"`
+	RemoteID       string  `json:"remote_id"`
+	RemoteURL      string  `json:"remote_url"`
 	CreatedAt      string  `json:"created_at"`
 }
 

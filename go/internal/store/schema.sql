@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS media (
     url              TEXT    NOT NULL DEFAULT '',
     format           TEXT    NOT NULL DEFAULT '',
     enabled          INTEGER NOT NULL DEFAULT 1, -- 0 = stays in the playlist but is not played
+    remote_id        TEXT    NOT NULL DEFAULT '', -- id in the remote playlist that owns this entry
+    remote_url       TEXT    NOT NULL DEFAULT '', -- the remote item's URL it was downloaded from
     created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
@@ -37,6 +39,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     phase              TEXT    NOT NULL DEFAULT '', -- while running: download | transcode
     replaces_media_id  INTEGER NOT NULL DEFAULT 0,  -- stream entry this download replaces when done
     no_transcode       INTEGER NOT NULL DEFAULT 0,  -- 1 = keep the video as it is (remux only)
+    remote_id          TEXT    NOT NULL DEFAULT '', -- remote playlist item this job downloads
+    direct             INTEGER NOT NULL DEFAULT 0,  -- 1 = plain HTTP download instead of yt-dlp
     state              TEXT    NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'running', 'done', 'failed', 'cancelled')),
     progress           INTEGER NOT NULL DEFAULT 0,
     error              TEXT    NOT NULL DEFAULT '',

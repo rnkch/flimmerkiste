@@ -333,6 +333,56 @@ func chooseFormats(url string, yi ytInfo) (URLInfo, error) {
 	return info, nil
 }
 
+// remoteHeight is the resolution videos of the remote playlist are downloaded at.
+const remoteHeight = 720
+
+// pickRemoteFormat chooses a format without anyone to ask (remote playlist): H.264 at
+// remoteHeight lines (the lowest frame rate there), else the largest H.264 format below it that
+// isn't too heavy for the Pi, else the automatic choice. Unlike info.Auto ("smallest H.264 with
+// at least 576 lines") this doesn't end up at 1080p on sites without a 720p format.
+func pickRemoteFormat(info URLInfo) (URLFormat, bool) {
+	var best URLFormat
+	found := false
+	for _, f := range info.Formats { // height asc, H.264 first, then fps asc
+		if f.Slow || f.Heavy() || f.Height > remoteHeight {
+			continue
+		}
+		if f.Height == remoteHeight {
+			return f, true
+		}
+		if !found || f.Height > best.Height {
+			best, found = f, true
+		}
+	}
+	if found {
+		return best, true
+	}
+	return info.Format("")
+}
+
+// resolveRemoteFormat probes a remote playlist video and fills in the job's format (720p, see
+// pickRemoteFormat) and, when the playlist gave none, its title.
+func (s *Service) resolveRemoteFormat(ctx context.Context, j db.Job) (db.Job, error) {
+	info, err := s.ProbeURL(ctx, j.URL)
+	if err != nil {
+		return j, err
+	}
+	if info.Live {
+		return j, ErrLive
+	}
+	f, ok := pickRemoteFormat(info)
+	if !ok {
+		return j, ErrNoVideo
+	}
+	j.Format = f.Spec
+	if j.Title == "" || j.Title == j.RemoteID {
+		if info.Title != "" {
+			j.Title = info.Title
+		}
+	}
+	return j, nil
+}
+
 func codecName(vcodec string) string {
 	switch {
 	case strings.HasPrefix(vcodec, "avc1"), vcodec == "h264":

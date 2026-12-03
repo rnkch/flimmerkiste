@@ -8,8 +8,8 @@ SELECT * FROM media WHERE id = ?;
 SELECT COUNT(*) FROM media;
 
 -- name: InsertMedia :one
-INSERT INTO media (filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO media (filename, title, kind, position, image_duration_s, width, height, duration_s, size_bytes, source, url, format, remote_id, remote_url)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: SetMediaFormat :exec
@@ -27,6 +27,9 @@ UPDATE media SET image_duration_s = ? WHERE id = ?;
 -- name: SetMediaEnabled :exec
 UPDATE media SET enabled = ? WHERE id = ?;
 
+-- name: ListRemoteMedia :many
+SELECT * FROM media WHERE remote_id != '' ORDER BY position, id;
+
 -- name: DeleteMedia :exec
 DELETE FROM media WHERE id = ?;
 
@@ -34,8 +37,8 @@ DELETE FROM media WHERE id = ?;
 SELECT CAST(COALESCE(SUM(size_bytes), 0) AS INTEGER) FROM media;
 
 -- name: InsertJob :one
-INSERT INTO jobs (source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, url, format, replaces_media_id, no_transcode)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO jobs (source, src_path, orig_name, title, want_position, image_duration_s, tg_file_id, tg_chat_id, url, format, replaces_media_id, no_transcode, remote_id, direct)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetJob :one
@@ -76,6 +79,13 @@ WHERE id = ? AND state IN ('queued', 'running');
 -- Keeps the newest 100 finished jobs; waiting and running ones are never touched.
 DELETE FROM jobs WHERE state IN ('done', 'failed', 'cancelled') AND id <= (
     SELECT id FROM jobs WHERE state IN ('done', 'failed', 'cancelled') ORDER BY id DESC LIMIT 1 OFFSET 100);
+
+-- name: ListActiveRemoteJobs :many
+SELECT * FROM jobs WHERE remote_id != '' AND state IN ('queued', 'running') ORDER BY id;
+
+-- name: LatestFailedRemoteJob :one
+-- The newest failed download of a remote item from this URL, to hold off retries for a while.
+SELECT * FROM jobs WHERE remote_id = ? AND url = ? AND state = 'failed' ORDER BY id DESC LIMIT 1;
 
 -- name: RequeueRunningJobs :exec
 UPDATE jobs SET state = 'queued', progress = 0 WHERE state = 'running';

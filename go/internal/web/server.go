@@ -164,6 +164,8 @@ func (s *Server) Handler() http.Handler {
 	app.HandleFunc("GET /settings", s.settingsPage)
 	app.HandleFunc("POST /settings", s.settingsSave)
 	app.HandleFunc("POST /settings/password", s.passwordSave)
+	app.HandleFunc("GET /settings/remote", s.remoteShow)
+	app.HandleFunc("POST /settings/remote/fetch", s.remoteFetch)
 	app.HandleFunc("GET /settings/wifi", s.wifiList)
 	app.HandleFunc("POST /settings/wifi", s.wifiSave)
 	app.HandleFunc("POST /settings/wifi/connect", s.wifiConnect)

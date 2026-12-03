@@ -30,6 +30,8 @@ still the best-tested setup ([deploy/raspberry-pi](deploy/raspberry-pi)).
   scaled by the size as shown, HDR (HLG/PQ, BT.2020) videos are converted to
   BT.709 (needs ffmpeg's `zscale`), and photos with an ICC profile (Display P3,
   Adobe RGB) are converted to sRGB, since the player does no colour management
+- Remote playlist: follow a JSON playlist at a URL (Settings); its videos and
+  images are downloaded and kept in its order next to the entries added by hand
 - Optional Telegram bot (German): uploads, playlist, player controls,
   status, screenshots
 
@@ -67,6 +69,38 @@ WEB_PASSWORD=<first web password, change it later in the web UI>
 A fallback Wi-Fi network `flimmerkiste` / `flimmerkiste` (`-fallback-wifi`) is saved
 with the lowest priority: start a phone hotspot with that name and password
 to reach a device whose Wi-Fi is gone.
+
+## Remote playlist
+
+Under **Settings → Remote playlist** the display can follow a playlist that another system
+publishes as JSON (a shop's website, say). It is fetched at start, every few minutes
+(15 by default) and with **Fetch now**:
+
+```json
+{
+  "version": 1,
+  "playlist": [
+    {"id": "trailer-1", "type": "youtube", "url": "https://www.youtube.com/watch?v=…"},
+    {"id": "banner-1", "type": "image", "url": "https://example.com/banner-1.png", "duration": 15}
+  ]
+}
+```
+
+- `id` (required, unique) ties an entry to its copy on the display. `type` is `youtube` or
+  `video` (downloaded with yt-dlp at 720p, H.264 preferred) or `image` (a plain download).
+  `duration` is an image's time on screen in seconds (else the default); an optional `title`
+  names a new entry (else yt-dlp's title, or the id). Other fields (such as `format`) are ignored.
+- Everything is downloaded and converted like an upload, so the screen keeps playing without
+  network. A new `url` for an `id` downloads it again; the new copy takes the old one's place.
+  Publish a changed image under a new URL, or the display keeps the old one.
+- Remote entries are kept in the document's order, in the places they hold in the playlist;
+  entries added by hand are never touched. An entry the document no longer has is removed
+  (the one on the screen waits while playback is locked). Renaming or disabling a remote entry
+  sticks; deleting it doesn't, the next fetch brings it back. A display time in the document
+  wins over one set by hand.
+- A fetch that fails (no network, a server error, not this format) changes nothing; the card
+  shows why. A failed download is tried again after an hour. An empty address switches it off
+  and leaves the entries as they are.
 
 ## Raspberry Pi
 

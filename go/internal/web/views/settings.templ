@@ -1,11 +1,21 @@
 package views
 
+import "github.com/rnkch/flimmerkiste/internal/core"
+
 type Settings struct {
 	HelpText      string
 	Debug         bool
 	BitrateK      int
 	ImageDuration int
 	HDMI          bool
+	Remote        Remote
+}
+
+// Remote is the remote playlist card: its settings and the result of the last fetch.
+type Remote struct {
+	URL      string
+	Interval int // minutes
+	Status   core.RemoteStatus
 }
 
 // SettingsPage: one column, most used first. Each section saves on its own
@@ -100,6 +110,7 @@ templ SettingsPage(p Page, s Settings) {
 					</span>
 				</form>
 			</wa-card>
+			@RemoteCard(s.Remote)
 			@WifiCard()
 			@HelpForm(s.HelpText)
 		</div>
@@ -165,4 +176,94 @@ templ PasswordForm() {
 			<wa-button type="submit" size="s"><wa-icon slot="start" name="key"></wa-icon> { t(ctx, "Change") }</wa-button>
 		</div>
 	</form>
+}
+
+// RemoteCard is re-rendered after saving or fetching, and when a fetch in the background
+// finished ("remote" event).
+templ RemoteCard(r Remote) {
+	<wa-card id="remote-card">
+		<div slot="header" class="wa-heading-s">{ t(ctx, "Remote playlist") }</div>
+		<form
+			class="wa-stack wa-gap-m"
+			hx-post="/settings"
+			hx-target="#remote-card"
+			hx-swap="outerHTML"
+		>
+			<input
+				type="hidden"
+				name="section"
+				value="remote"
+			/>
+			<wa-input
+				class="field-l"
+				type="url"
+				name="remote_url"
+				label={ t(ctx, "Playlist address (JSON)") }
+				hint={ t(ctx, "Its entries are downloaded and kept in its order; entries added here stay as they are. Empty switches it off.") }
+				placeholder="https://example.com/playlist.json"
+				size="s"
+				value={ r.URL }
+			></wa-input>
+			<wa-number-input
+				class="field-s"
+				name="remote_interval"
+				label={ t(ctx, "Check every") }
+				min="1"
+				max="1440"
+				size="s"
+				without-steppers
+				value={ itoa(r.Interval) }
+			>
+				<span slot="end">min</span>
+			</wa-number-input>
+			<div class="wa-cluster wa-gap-s">
+				<wa-button
+					type="submit"
+					variant="brand"
+					size="s"
+				>
+					{ t(ctx, "Save") }
+				</wa-button>
+				if r.URL != "" {
+					<wa-button
+						size="s"
+						hx-post="/settings/remote/fetch"
+						hx-target="#remote-card"
+						hx-swap="outerHTML"
+					>
+						<wa-icon slot="start" name="rotate"></wa-icon> { t(ctx, "Fetch now") }
+					</wa-button>
+				}
+			</div>
+		</form>
+		if r.URL != "" {
+			<div
+				class="wa-caption-xs"
+				hx-get="/settings/remote"
+				hx-trigger="remote from:body"
+				hx-target="#remote-card"
+				hx-swap="outerHTML"
+			>
+				if r.Status.LastAttempt.IsZero() {
+					{ t(ctx, "Not fetched yet") }
+				} else {
+					if !r.Status.LastSuccess.IsZero() {
+						<div>
+							<wa-icon name="circle-check"></wa-icon>
+							{ t(ctx, "Last fetched %s: %d entries", shortTime(ctx, r.Status.LastSuccess.UTC().Format("2006-01-02T15:04:05Z")), r.Status.Items) }
+							if r.Status.Skipped > 0 {
+								· { t(ctx, "%d skipped (see the service log)", r.Status.Skipped) }
+							}
+						</div>
+					}
+					if r.Status.Err != "" {
+						<div>
+							<wa-icon name="triangle-exclamation"></wa-icon>
+							{ t(ctx, "Failed %s: %s", shortTime(ctx, r.Status.LastAttempt.UTC().Format("2006-01-02T15:04:05Z")), r.Status.Err) }
+						</div>
+					}
+				}
+			</div>
+		}
+	</wa-card>
 }

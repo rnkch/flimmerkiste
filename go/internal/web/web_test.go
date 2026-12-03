@@ -802,3 +802,74 @@ func TestStaticBundleGzip(t *testing.T) {
 		}
 	}
 }
+
+// The remote playlist card saves its address and interval, fetches on request and shows
+// the result. The address below is a local test server.
+func TestRemotePlaylistSettings(t *testing.T) {
+	s, k := newServer(t)
+	ctx := context.Background()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"version": 1, "playlist": []}`))
+	}))
+	defer srv.Close()
+	token, err := k.Login(ctx, "test-password-123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	do := func(path string, form url.Values) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest("POST", path, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
+		req.AddCookie(&http.Cookie{Name: "lang", Value: "en"})
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec := do("/settings", url.Values{
+		"section": {"remote"}, "remote_url": {"ftp://x"}, "remote_interval": {"10"},
+	})
+	if rec.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(rec.Header().Get("HX-Trigger"), "http://") {
+		t.Fatalf("ftp address: %d %s", rec.Code, rec.Header().Get("HX-Trigger"))
+	}
+	if rec = do("/settings", url.Values{
+		"section": {"remote"}, "remote_url": {srv.URL}, "remote_interval": {"0"},
+	}); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("interval 0 accepted: %d", rec.Code)
+	}
+
+	rec = do("/settings", url.Values{
+		"section": {"remote"}, "remote_url": {srv.URL + "/p.json"}, "remote_interval": {"10"},
+	})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Fetch now") {
+		t.Fatalf("save: %d %s", rec.Code, rec.Body.String())
+	}
+	if k.Setting(ctx, core.SettingRemoteURL) != srv.URL+"/p.json" ||
+		k.SettingInt(ctx, core.SettingRemoteInterval) != 10 {
+		t.Fatal("settings not stored")
+	}
+
+	rec = do("/settings/remote/fetch", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Last fetched") {
+		t.Fatalf("fetch: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// An empty address switches it off.
+	rec = do("/settings", url.Values{
+		"section": {"remote"}, "remote_url": {""}, "remote_interval": {"10"},
+	})
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "Fetch now") ||
+		k.Setting(ctx, core.SettingRemoteURL) != "" {
+		t.Fatalf("switch off: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Without a session nothing is fetched.
+	req := httptest.NewRequest("POST", "/settings/remote/fetch", nil)
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("fetch without login: %d", rec.Code)
+	}
+}

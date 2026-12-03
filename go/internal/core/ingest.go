@@ -271,6 +271,11 @@ func (s *Service) runJob(ctx context.Context, j db.Job) {
 		)
 		s.replaceStream(ctx, j)
 		s.Logf(ctx, slog.LevelInfo, "added", "title", m.Title, "position", m.Position)
+		if j.RemoteID != "" { // a new download lands at the end: put it in the remote order
+			if err := s.arrangeRemote(ctx); err != nil {
+				slog.Warn("remote playlist order", "err", err)
+			}
+		}
 	}
 	s.Hub.Publish(Event{Type: EventJob, JobID: j.ID})
 }
@@ -301,7 +306,19 @@ func (s *Service) ingest(ctx context.Context, j db.Job) (db.Media, error) {
 	}
 	if j.Source == "url" && (src == "" || !exists(src)) {
 		var err error
-		if src, err = s.download(ctx, j); err != nil {
+		switch {
+		case j.Direct != 0: // a plain file (remote playlist images)
+			src, err = s.httpDownload(ctx, j)
+		case j.Format == "" && j.RemoteID != "":
+			// Remote playlist videos: the format is chosen here, in the worker, as probing
+			// can take a minute on a Pi.
+			if j, err = s.resolveRemoteFormat(ctx, j); err == nil {
+				src, err = s.download(ctx, j)
+			}
+		default:
+			src, err = s.download(ctx, j)
+		}
+		if err != nil {
 			return db.Media{}, err
 		}
 		// Keep the title as name; the extension decides image vs video handling.
@@ -379,11 +396,15 @@ func (s *Service) ingest(ctx context.Context, j db.Job) (db.Media, error) {
 			pos = int(r.Position)
 		}
 	}
-	return s.addMedia(ctx, db.InsertMediaParams{
+	p := db.InsertMediaParams{
 		Filename: name, Title: title, Kind: kind, ImageDurationS: int64(dur),
 		Width: int64(fw), Height: int64(fh), DurationS: final.Duration,
 		SizeBytes: fileSize(dst), Source: j.Source,
-	}, pos)
+	}
+	if j.RemoteID != "" {
+		p.Source, p.RemoteID, p.RemoteURL = SourceRemote, j.RemoteID, j.URL
+	}
+	return s.addMedia(ctx, p, pos)
 }
 
 // addMedia inserts a ready file at 1-based position pos (0 = end).

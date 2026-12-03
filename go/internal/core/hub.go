@@ -11,6 +11,7 @@ const (
 	EventSettings EventType = "settings"
 	EventLog      EventType = "log"
 	EventNetwork  EventType = "network" // Wi-Fi saved, deleted, (dis)connected
+	EventRemote   EventType = "remote"  // the remote playlist was fetched (RemoteStatus changed)
 )
 
 type Event struct {
